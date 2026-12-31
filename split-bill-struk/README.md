@@ -37,9 +37,10 @@ Pilih **Struk contoh** di aplikasi. Untuk membaca foto sendiri, ikuti [tutorial 
 | Bagian | Status |
 |---|---|
 | Aplikasi, pembagian tagihan, dan skrip evaluasi | Selesai dan lolos tes otomatis |
-| Notebook persiapan data | Selesai, belum dijalankan pada CORD-v2 asli |
-| Notebook fine-tuning | Selesai ditulis, **belum dijalankan di GPU** |
-| Model hasil fine-tuning dan angka evaluasi | Belum ada |
+| Notebook persiapan data | Selesai, analisisnya belum ditulis |
+| Notebook fine-tuning | Uji cepat berhasil sampai GGUF di Colab T4 |
+| Pengukuran model asli | [Selesai pada 95 struk](laporan/hasil-model-asli.md) |
+| Training penuh dan hasil sesudahnya | Belum selesai |
 | Struk sendiri | Belum dikumpulkan |
 
 ## Isi folder

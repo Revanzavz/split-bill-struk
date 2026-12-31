@@ -48,6 +48,20 @@ Aplikasi ikut membantu pengumpulan data. Setiap struk yang dibetulkan pengguna b
 
 Selisih sampai Rp100 dianggap pembulatan kasir.
 
+## Pemeriksaan isian
+
+Semua aturan ada di `src/splitbill/validasi.py` dan diuji otomatis.
+
+| Isian | Yang diperiksa |
+|---|---|
+| Foto | Berkas rusak, bukan gambar, terlalu kecil, atau resolusinya berlebihan |
+| Jawaban model | JSON rusak, tanpa menu, serta angka minus atau tidak masuk akal |
+| Menu | Nama dan harga wajib diisi, jumlah 1 sampai 999 |
+| Biaya | Diskon, pajak, dan service tidak boleh melebihi harga menu |
+| Subtotal | Peringatan kalau berbeda dari jumlah harga menu |
+| Nama orang | Tidak boleh kembar, kosong, tanpa huruf, atau lebih dari 25 karakter |
+| Alamat model | Dilengkapi otomatis, ditolak kalau tidak valid |
+
 ## Pemeriksaan porsi
 
 | Keadaan | Yang dilakukan aplikasi |

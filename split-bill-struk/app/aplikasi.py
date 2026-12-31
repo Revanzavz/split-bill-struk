@@ -11,13 +11,14 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 AKAR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AKAR / "src"))
 
 from splitbill.data import simpan_struk_sendiri  # noqa: E402
-from splitbill.klien import ModelTidakTersedia, baca_struk  # noqa: E402
+from splitbill.gambar import buka_foto  # noqa: E402
+from splitbill.klien import ModelTidakTersedia, baca_struk, cek_server  # noqa: E402
 from splitbill.skema import rapikan  # noqa: E402
 from splitbill.tagihan import (  # noqa: E402
     bagi_tagihan,
@@ -27,15 +28,20 @@ from splitbill.tagihan import (  # noqa: E402
     teks_whatsapp,
 )
 from splitbill.uang import rupiah  # noqa: E402
+from splitbill.validasi import (  # noqa: E402
+    HARGA_MAKS,
+    JUMLAH_MAKS,
+    NAMA_BIAYA,
+    amankan_struk,
+    baca_nama,
+    periksa_isian,
+    rapikan_alamat,
+    teks_aman,
+)
 
 CONTOH = AKAR / "data" / "contoh"
-NAMA_BIAYA = {
-    "subtotal_price": "Subtotal",
-    "discount_price": "Diskon",
-    "service_price": "Service",
-    "tax_price": "Pajak",
-    "othersvc_price": "Biaya lain",
-}
+JENIS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]
+KOSONG = rapikan({})
 
 st.set_page_config(page_title="Split Bill Struk", layout="wide")
 
@@ -48,9 +54,21 @@ def sidik(*isi) -> str:
     return hashlib.md5(json.dumps(isi, sort_keys=True, default=str).encode()).hexdigest()[:10]
 
 
-def pilih_gambar() -> tuple[Image.Image | None, dict | None, str]:
-    """Kembalikan (gambar, label contoh atau None, kunci unik)."""
-    cara = st.radio("Sumber struk", ["Unggah foto", "Pakai kamera", "Struk contoh"], horizontal=True)
+def detik(nilai: float) -> str:
+    return f"{nilai:.1f}".replace(".", ",") + " detik"
+
+
+# ---------- Langkah 1: isi struk ----------
+
+
+def pilih_struk() -> tuple[Image.Image | None, dict | None, str]:
+    """Kembalikan (foto, isi struk yang sudah diketahui, kunci unik)."""
+    cara = st.radio(
+        "Sumber struk", ["Unggah foto", "Pakai kamera", "Struk contoh", "Isi manual"], horizontal=True
+    )
+    if cara == "Isi manual":
+        st.caption("Ketik isi struk langsung di tabel. Model tidak dipakai.")
+        return None, KOSONG, "manual"
     if cara == "Struk contoh":
         nama = st.selectbox(
             "Pilih contoh",
@@ -58,27 +76,51 @@ def pilih_gambar() -> tuple[Image.Image | None, dict | None, str]:
             format_func=lambda n: n.replace("_", " ").capitalize(),
         )
         st.caption("Struk karangan. Isinya sudah tersedia, jadi model tidak perlu berjalan.")
-        label = json.loads((CONTOH / f"{nama}.json").read_text(encoding="utf-8"))
-        return Image.open(CONTOH / f"{nama}.png"), label, f"contoh-{nama}"
+        isi = json.loads((CONTOH / f"{nama}.json").read_text(encoding="utf-8"))
+        return Image.open(CONTOH / f"{nama}.png"), isi, f"contoh-{nama}"
     berkas = (
-        st.file_uploader("Foto struk", type=["jpg", "jpeg", "png", "webp"])
+        st.file_uploader("Foto struk", type=JENIS_FOTO)
         if cara == "Unggah foto"
         else st.camera_input("Foto struk")
     )
     if berkas is None:
         return None, None, ""
     try:
-        gambar = Image.open(berkas)
-        gambar.load()
-    except (UnidentifiedImageError, OSError):
-        st.error("Berkas ini tidak bisa dibuka sebagai gambar. Coba foto lain.")
+        return buka_foto(berkas), None, hashlib.md5(berkas.getvalue()).hexdigest()[:10]
+    except ValueError as galat:
+        st.error(str(galat))
         return None, None, ""
-    return gambar, None, hashlib.md5(berkas.getvalue()).hexdigest()[:10]
 
 
-def koreksi_struk(struk: dict, kunci: str) -> dict:
-    """Tabel yang bisa diedit, supaya salah baca model bisa dibetulkan."""
-    menu = st.data_editor(
+def baca_dengan_model(foto: Image.Image, id_foto: str, alamat: str, model: str):
+    """Kembalikan (isi struk, kunci unik), atau None kalau belum ada hasil."""
+    if st.button("Baca struk", type="primary", disabled=not alamat):
+        try:
+            with st.spinner("Model sedang membaca struk..."):
+                hasil = baca_struk(foto, alamat, model)
+        except ModelTidakTersedia as galat:
+            st.error(str(galat))
+        else:
+            urutan = st.session_state.get("urutan_baca", 0) + 1
+            st.session_state["urutan_baca"] = urutan
+            st.session_state["bacaan"] = (id_foto, urutan, hasil)
+    id_bacaan, urutan, bacaan = st.session_state.get("bacaan", ("", 0, None))
+    if bacaan is None or id_bacaan != id_foto:
+        st.info('Tekan "Baca struk" untuk menjalankan model.')
+        return None
+    st.caption(f"Dibaca dalam {detik(bacaan.detik)}")
+    if bacaan.struk is None:
+        st.error("Jawaban model bukan JSON yang utuh. Baca ulang, ganti foto, atau isi tabelnya sendiri.")
+        with st.expander("Lihat jawaban model"):
+            st.code(bacaan.teks or "(kosong)", language=None)
+    elif not bacaan.struk["menu"]:
+        st.warning("Tidak ada menu yang terbaca. Pastikan fotonya struk, atau isi tabelnya sendiri.")
+    return bacaan.struk or KOSONG, f"{id_foto}-{urutan}"
+
+
+def koreksi_struk(struk: dict, kunci: str) -> tuple[dict, list[int]]:
+    """Tabel yang bisa diedit. Kembalikan struk dan nomor tetap tiap baris menu."""
+    tabel = st.data_editor(
         pd.DataFrame(struk["menu"], columns=["nm", "cnt", "price"]).astype(
             {"nm": "string", "cnt": "Int64", "price": "Int64"}
         ),
@@ -87,141 +129,191 @@ def koreksi_struk(struk: dict, kunci: str) -> dict:
         hide_index=True,
         width="stretch",
         column_config={
-            "nm": st.column_config.TextColumn("Menu", width="medium"),
-            "cnt": st.column_config.NumberColumn("Jumlah", min_value=1, step=1, width="small"),
-            "price": st.column_config.NumberColumn("Harga baris (Rp)", step=1),
+            "nm": st.column_config.TextColumn("Menu", width="medium", max_chars=80),
+            "cnt": st.column_config.NumberColumn(
+                "Jumlah", min_value=1, max_value=JUMLAH_MAKS, step=1, default=1, width="small"
+            ),
+            "price": st.column_config.NumberColumn(
+                "Harga baris (Rp)",
+                min_value=0,
+                max_value=HARGA_MAKS,
+                step=1,
+                help="Harga untuk seluruh jumlah di baris itu, bukan harga satuan.",
+            ),
         },
     )
-    kolom = st.columns(3)
-    biaya = {}
-    for i, (nama, tulisan) in enumerate(NAMA_BIAYA.items()):
-        biaya[nama] = kolom[i % 3].number_input(
-            tulisan, value=struk["sub_total"][nama], min_value=0, step=500, key=f"{nama}-{kunci}"
-        )
-    total = kolom[2].number_input(
-        "Total", value=struk["total"]["total_price"], min_value=0, step=500, key=f"total-{kunci}"
+    st.caption(
+        "Harga baris adalah harga seluruh porsi. Contoh: 2 x 25.000 ditulis 50000. "
+        "Untuk menghapus menu, centang barisnya lalu tekan ikon tempat sampah."
     )
-    baris = [
-        {
-            "nm": "" if pd.isna(b.nm) else str(b.nm).strip(),
-            "cnt": bilangan(b.cnt),
-            "price": bilangan(b.price),
-        }
-        for b in menu.itertuples()
-    ]
-    return {
-        "menu": [b for b in baris if b["nm"] or b["price"] is not None],
-        "sub_total": {k: bilangan(v) for k, v in biaya.items()},
-        "total": {"total_price": bilangan(total)},
+    kolom = st.columns(3)
+
+    def isian(tempat, tulisan: str, nilai: int | None, nama: str) -> int | None:
+        return bilangan(
+            tempat.number_input(
+                tulisan, value=nilai, min_value=0, max_value=HARGA_MAKS, step=500, key=f"{nama}-{kunci}"
+            )
+        )
+
+    biaya = {
+        k: isian(kolom[i % 3], tulisan, struk["sub_total"][k], k)
+        for i, (k, tulisan) in enumerate(NAMA_BIAYA.items())
     }
+    total = isian(kolom[2], "Total", struk["total"]["total_price"], "total")
+
+    menu, nomor = [], []
+    for b in tabel.itertuples():
+        nama = "" if pd.isna(b.nm) else " ".join(str(b.nm).split())
+        harga = bilangan(b.price)
+        if nama or harga is not None:
+            menu.append({"nm": nama, "cnt": bilangan(b.cnt) or 1, "price": harga})
+            nomor.append(int(b.Index))
+    return {"menu": menu, "sub_total": biaya, "total": {"total_price": total}}, nomor
 
 
-def tampilkan_pemeriksaan(struk: dict) -> bool:
+def tampilkan_pemeriksaan(struk: dict, kunci: str) -> bool:
     """Kembalikan True kalau tagihan boleh dihitung."""
+    salah, ingat = periksa_isian(struk)
+    for pesan in salah:
+        st.error(teks_aman(pesan))
+    if salah:
+        return False
+    for pesan in ingat:
+        st.warning(pesan)
     cek = periksa_total(struk)
     if cek.status == "cocok":
         st.success(f"Jumlah menu dan biaya cocok dengan total {rupiah(cek.total)}.")
     elif cek.status == "sudah_termasuk":
         st.success(f"Total {rupiah(cek.total)} cocok. Pajak atau service sudah termasuk di harga menu.")
     elif cek.status == "tanpa_total":
-        st.info(f"Total tidak terbaca. Dihitung dari menu dan biaya: {rupiah(cek.total)}.")
+        st.info(f"Total kosong. Dihitung dari menu dan biaya: {rupiah(cek.total)}.")
     else:
         arah = "lebih besar" if cek.selisih > 0 else "lebih kecil"
         st.warning(
             f"Total struk {rupiah(abs(cek.selisih))} {arah} daripada jumlah menu dan biaya. "
-            "Cocokkan tabel dengan fotonya."
+            "Cocokkan tabel dengan struknya."
         )
-        return st.checkbox("Angkanya sudah benar, tetap bagi memakai total struk")
+        # Persetujuan hanya berlaku untuk angka ini. Kalau angkanya berubah, harus disetujui lagi.
+        return st.checkbox(
+            "Angkanya sudah benar, tetap bagi memakai total struk", key=f"setuju-{sidik(kunci, struk)}"
+        )
     return True
+
+
+def tawarkan_simpan(foto: Image.Image, struk: dict, kunci: str, boleh: bool) -> None:
+    with st.expander("Simpan struk ini sebagai data latih"):
+        if not boleh:
+            st.info("Betulkan dulu isi struknya. Label yang salah akan mengajari model hal yang salah.")
+            return
+        yakin = st.checkbox(
+            "Tabel sudah sama dengan foto, dan tidak ada data pribadi yang terlihat",
+            key=f"yakin-{sidik(kunci, struk)}",
+        )
+        if st.button("Simpan foto dan label", disabled=not yakin):
+            nama = simpan_struk_sendiri(foto, struk, AKAR / "data" / "struk_sendiri")
+            st.success(f"Tersimpan sebagai {nama}")
+
+
+# ---------- Langkah 2: pembagian porsi ----------
 
 
 def batasi_porsi(kunci_ini: str, nama: str, menu: dict, kunci_lain: dict[str, str]) -> None:
     """Dipanggil saat porsi diubah. Kelebihan dikembalikan ke sisa yang masih tersedia."""
     diambil = {o: st.session_state.get(k) or 0 for o, k in kunci_lain.items()}
-    tersisa = sisa_porsi(menu, diambil)
+    tersisa = max(sisa_porsi(menu, diambil), 0)
     if (st.session_state[kunci_ini] or 0) > tersisa:
-        st.session_state[kunci_ini] = max(tersisa, 0)
+        st.session_state[kunci_ini] = tersisa
         rincian = ", ".join(f"{o} {p}" for o, p in diambil.items() if p)
         st.session_state["pesan_porsi"] = (
             kunci_ini,
             f"{menu['nm']} hanya {jumlah_tersedia(menu)} porsi dan sudah diambil {rincian}. "
-            f"Porsi {nama} dibatasi menjadi {max(tersisa, 0)}.",
+            f"Porsi {nama} dibatasi menjadi {tersisa}.",
         )
 
 
 def atur_semua(kunci_menu: list[str], orang: list[str], bersama: bool) -> None:
     for k in kunci_menu:
         st.session_state[f"patungan-{k}"] = bersama
-        if bersama:
-            st.session_state[f"peserta-{k}-{sidik(orang)}"] = list(orang)
-        else:
-            for o in orang:
-                st.session_state[f"porsi-{k}-{o}"] = 0
+        st.session_state[f"peserta-{k}"] = list(orang)
+        for o in orang:
+            st.session_state[f"porsi-{k}-{o}"] = 0
+
+
+def isi_patungan(k: str, orang: list[str]) -> dict[str, int]:
+    kunci = f"peserta-{k}"
+    # Orang yang dihapus dari daftar ikut dihapus dari patungan. Pilihan lainnya tetap.
+    st.session_state[kunci] = [o for o in st.session_state.get(kunci, orang) if o in orang]
+    peserta = st.multiselect("Dibagi rata untuk", orang, key=kunci, placeholder="Pilih orang")
+    if peserta:
+        st.caption(f":green[Dibagi rata untuk {len(peserta)} orang]")
+    else:
+        st.caption(":orange[Pilih minimal satu orang]")
+    return {o: int(o in peserta) for o in orang}
+
+
+def isi_per_orang(k: str, m: dict, orang: list[str]) -> dict[str, int]:
+    kunci = {o: f"porsi-{k}-{o}" for o in orang}
+    lama = {o: st.session_state.get(x) or 0 for o, x in kunci.items()}
+    if sisa_porsi(m, lama) < 0:
+        lama = dict.fromkeys(orang, 0)
+        st.warning(f"Jumlah {teks_aman(m['nm'])} di struk berubah, jadi porsinya dikosongkan.")
+    for o, x in kunci.items():
+        st.session_state[x] = lama[o]
+
+    porsi = {}
+    for awal in range(0, len(orang), 4):
+        for tempat, o in zip(st.columns(4), orang[awal : awal + 4]):
+            porsi[o] = tempat.number_input(
+                teks_aman(o),
+                min_value=0,
+                max_value=jumlah_tersedia(m),
+                step=1,
+                key=kunci[o],
+                on_change=batasi_porsi,
+                args=(kunci[o], o, m, {a: b for a, b in kunci.items() if a != o}),
+            )
+    kunci_pesan, pesan = st.session_state.get("pesan_porsi", ("", ""))
+    if kunci_pesan in kunci.values():
+        st.warning(teks_aman(pesan))
+        del st.session_state["pesan_porsi"]
+    sisa = sisa_porsi(m, porsi)
+    st.caption(
+        f":orange[Sisa {sisa} dari {jumlah_tersedia(m)} porsi]" if sisa else ":green[Semua porsi sudah terbagi]"
+    )
+    return porsi
 
 
 def isi_porsi(
-    struk: dict, orang: list[str], kunci: str
+    struk: dict, nomor: list[int], orang: list[str], kunci: str
 ) -> tuple[list[dict[str, int]], list[bool]]:
     """Kembalikan (porsi tiap menu, tanda patungan tiap menu)."""
     st.caption(
         "Isi berapa porsi yang diambil tiap orang. Jumlahnya tidak bisa melebihi struk. "
         "Untuk menu yang dimakan bersama, pilih Patungan."
     )
-    # Nama dan jumlah ikut menjadi kunci, sehingga isian lama tidak terbawa kalau struk dikoreksi.
-    muncul: Counter = Counter()
-    kunci_menu = []
-    for m in struk["menu"]:
-        jenis = (m["nm"], m["cnt"])
-        kunci_menu.append(sidik(kunci, jenis, muncul[jenis]))
-        muncul[jenis] += 1
-
+    kunci_menu = [f"{kunci}-{n}" for n in nomor]
     kolom = st.columns(2)
-    kolom[0].button(
-        "Patungan semua menu", on_click=atur_semua, args=(kunci_menu, orang, True), width="stretch"
-    )
-    kolom[1].button(
-        "Kosongkan", on_click=atur_semua, args=(kunci_menu, orang, False), width="stretch"
-    )
+    for tempat, tulisan, bersama in zip(kolom, ("Patungan semua menu", "Kosongkan"), (True, False)):
+        tempat.button(tulisan, on_click=atur_semua, args=(kunci_menu, orang, bersama), width="stretch")
 
-    pesan_kunci, pesan = st.session_state.pop("pesan_porsi", ("", ""))
     semua_porsi, semua_patungan = [], []
     for m, k in zip(struk["menu"], kunci_menu):
         with st.container(border=True):
             judul, saklar = st.columns([3, 1])
-            judul.markdown(f"**{m['nm'] or 'Tanpa nama'}**, {jumlah_tersedia(m)} porsi, {rupiah(m['price'])}")
+            jumlah = jumlah_tersedia(m)
+            satuan = ""
+            if jumlah > 1 and m["price"] and m["price"] % jumlah == 0:
+                satuan = f" (@ {rupiah(m['price'] // jumlah)})"
+            judul.markdown(
+                f"**{teks_aman(m['nm'] or 'Tanpa nama')}**, {jumlah} porsi, {rupiah(m['price'])}{satuan}"
+            )
             bersama = saklar.checkbox("Patungan", key=f"patungan-{k}")
-            if bersama:
-                kunci_peserta = f"peserta-{k}-{sidik(orang)}"
-                st.session_state.setdefault(kunci_peserta, list(orang))
-                peserta = st.multiselect("Dibagi rata untuk", orang, key=kunci_peserta)
-                porsi = {o: int(o in peserta) for o in orang}
-                if not peserta:
-                    st.caption(":orange[Pilih minimal satu orang]")
-            else:
-                kunci_orang = {o: f"porsi-{k}-{o}" for o in orang}
-                porsi = {}
-                for awal in range(0, len(orang), 4):
-                    for tempat, o in zip(st.columns(4), orang[awal : awal + 4]):
-                        porsi[o] = tempat.number_input(
-                            o,
-                            min_value=0,
-                            max_value=jumlah_tersedia(m),
-                            step=1,
-                            key=kunci_orang[o],
-                            on_change=batasi_porsi,
-                            args=(kunci_orang[o], o, m, {x: y for x, y in kunci_orang.items() if x != o}),
-                        )
-                if pesan_kunci in kunci_orang.values():
-                    st.warning(pesan)
-                sisa = sisa_porsi(m, porsi)
-                st.caption(
-                    f":orange[Sisa {sisa} dari {jumlah_tersedia(m)} porsi]"
-                    if sisa
-                    else ":green[Semua porsi sudah terbagi]"
-                )
-        semua_porsi.append(porsi)
-        semua_patungan.append(bersama)
+            semua_porsi.append(isi_patungan(k, orang) if bersama else isi_per_orang(k, m, orang))
+            semua_patungan.append(bersama)
     return semua_porsi, semua_patungan
+
+
+# ---------- Langkah 3: hasil ----------
 
 
 def tampilkan_tagihan(
@@ -233,16 +325,21 @@ def tampilkan_tagihan(
     try:
         bagian = bagi_tagihan(struk, orang, porsi, patungan)
     except ValueError as galat:
-        st.warning(str(galat))
+        st.warning(teks_aman(str(galat)))
         return
     for awal in range(0, len(bagian), 3):
         for kolom, b in zip(st.columns(3), bagian[awal : awal + 3]):
             with kolom.container(border=True):
-                st.write(b.nama)
+                st.write(teks_aman(b.nama))
                 st.subheader(rupiah(b.bayar), anchor=False)
-                st.caption(", ".join(b.pesanan) or "Tidak memesan")
-                st.caption(f"Menu {rupiah(b.harga_menu)}, pajak dan biaya {rupiah(b.biaya)}")
+                rincian = [f"{n} x{j}" if j > 1 else n for n, j in Counter(b.pesanan).items()]
+                st.caption(teks_aman(", ".join(rincian)) or "Tidak memesan")
+                nama_biaya = "pajak dan biaya" if b.biaya >= 0 else "potongan"
+                st.caption(f"Menu {rupiah(b.harga_menu)}, {nama_biaya} {rupiah(abs(b.biaya))}")
     st.write(f"Total semua orang: **{rupiah(sum(b.bayar for b in bagian))}**")
+    tanpa_pesanan = [b.nama for b in bagian if not b.pesanan]
+    if tanpa_pesanan:
+        st.info(f"Belum memesan apa pun: {teks_aman(', '.join(tanpa_pesanan))}.")
     st.caption("Salin untuk WhatsApp")
     st.code(teks_whatsapp(bagian), language=None)
 
@@ -250,54 +347,38 @@ def tampilkan_tagihan(
 def halaman_bagi(alamat: str, model: str) -> None:
     kiri, kanan = st.columns([1, 2], gap="large")
     with kiri:
-        gambar, label, id_gambar = pilih_gambar()
-        if gambar is not None:
-            st.image(gambar, width="stretch")
-    if gambar is None:
-        kanan.info("Pilih foto struk untuk mulai.")
-        return
-
+        foto, isi, kunci = pilih_struk()
+        if foto is not None:
+            st.image(foto, width="stretch")
     with kanan:
-        st.subheader("1. Periksa isi struk")
-        if label is not None:
-            struk, kunci = rapikan(label), id_gambar
-        else:
-            if st.button("Baca struk", type="primary"):
-                try:
-                    with st.spinner("Model sedang membaca struk..."):
-                        st.session_state["bacaan"] = (id_gambar, baca_struk(gambar, alamat, model))
-                except ModelTidakTersedia as galat:
-                    st.error(str(galat))
-            id_bacaan, bacaan = st.session_state.get("bacaan", ("", None))
-            if bacaan is None or id_bacaan != id_gambar:
-                st.info('Tekan "Baca struk" untuk menjalankan model.')
-                return
-            if bacaan.struk is None:
-                st.error("Jawaban model bukan JSON yang utuh. Coba foto yang lebih jelas.")
-                st.code(bacaan.teks or "(kosong)", language=None)
-                return
-            st.caption(f"Dibaca dalam {bacaan.detik:.1f} detik")
-            struk, kunci = bacaan.struk, sidik(id_gambar, bacaan.teks)
-
-        struk = koreksi_struk(struk, kunci)
-        if not struk["menu"]:
-            st.warning("Belum ada menu. Tambahkan baris di tabel.")
+        if foto is None and isi is None:
+            st.info("Pilih foto struk untuk mulai.")
             return
-        boleh = tampilkan_pemeriksaan(struk)
-        if label is None:
-            with st.expander("Simpan struk ini sebagai data latih"):
-                st.write("Pastikan tabel sudah sama dengan foto dan tidak ada data pribadi yang terlihat.")
-                if st.button("Simpan foto dan label"):
-                    nama = simpan_struk_sendiri(gambar, struk, AKAR / "data" / "struk_sendiri")
-                    st.success(f"Tersimpan sebagai {nama}")
+        st.subheader("1. Periksa isi struk")
+        dari_model = isi is None
+        if dari_model:
+            hasil = baca_dengan_model(foto, kunci, alamat, model)
+            if hasil is None:
+                return
+            isi, kunci = hasil
+        aman, catatan = amankan_struk(rapikan(isi))
+        for c in catatan:
+            st.warning(teks_aman(c))
+        struk, nomor = koreksi_struk(aman, kunci)
+        boleh = tampilkan_pemeriksaan(struk, kunci)
+        if not struk["menu"]:
+            return
+        if dari_model:
+            tawarkan_simpan(foto, struk, kunci, boleh)
 
         st.subheader("2. Siapa memesan apa")
-        teks = st.text_input("Nama, pisahkan dengan koma", "Andi, Budi, Citra")
-        orang = list(dict.fromkeys(n.strip() for n in teks.split(",") if n.strip()))
+        orang, pesan = baca_nama(st.text_input("Nama, pisahkan dengan koma", "Andi, Budi, Citra"))
+        for p in pesan:
+            st.warning(teks_aman(p))
         if not orang:
-            st.warning("Isi minimal satu nama.")
+            st.error("Isi minimal satu nama.")
             return
-        porsi, patungan = isi_porsi(struk, orang, kunci)
+        porsi, patungan = isi_porsi(struk, nomor, orang, kunci)
 
         st.subheader("3. Tagihan tiap orang")
         if boleh:
@@ -306,43 +387,78 @@ def halaman_bagi(alamat: str, model: str) -> None:
             st.info("Betulkan dulu angka di langkah 1.")
 
 
+# ---------- Tab perbandingan dan pengaturan ----------
+
+
 def halaman_banding(alamat: str, model: str, alamat_asli: str, model_asli: str) -> None:
     st.write("Foto yang sama dibaca oleh model asli dan model hasil fine-tuning.")
-    berkas = st.file_uploader("Foto struk", type=["jpg", "jpeg", "png", "webp"], key="banding")
+    berkas = st.file_uploader("Foto struk", type=JENIS_FOTO, key="banding")
     if berkas is None:
         return
-    mulai = st.button("Bandingkan", type="primary")
-    kolom = st.columns(3, gap="large")
-    kolom[0].image(berkas, width="stretch")
-    if not mulai:
+    try:
+        foto = buka_foto(berkas)
+    except ValueError as galat:
+        st.error(str(galat))
         return
-    pasangan = (("Sebelum", alamat_asli, model_asli), ("Sesudah", alamat, model))
-    for tempat, (judul, a, m) in zip(kolom[1:], pasangan):
+    id_foto = hashlib.md5(berkas.getvalue()).hexdigest()
+    mulai = st.button("Bandingkan", type="primary", disabled=not (alamat and alamat_asli))
+    kolom = st.columns(3, gap="large")
+    kolom[0].image(foto, width="stretch")
+    if mulai:
+        hasil = {}
+        for tempat, judul, a, m in (
+            (kolom[1], "Sebelum", alamat_asli, model_asli),
+            (kolom[2], "Sesudah", alamat, model),
+        ):
+            with tempat, st.spinner(f"{judul}: membaca..."):
+                try:
+                    hasil[judul] = baca_struk(foto, a, m)
+                except ModelTidakTersedia as galat:
+                    hasil[judul] = str(galat)
+        st.session_state["hasil_banding"] = (id_foto, hasil)
+    id_hasil, hasil = st.session_state.get("hasil_banding", ("", {}))
+    if id_hasil != id_foto:
+        return
+    for tempat, (judul, h) in zip(kolom[1:], hasil.items()):
         with tempat:
-            st.subheader(judul)
-            try:
-                with st.spinner("Membaca..."):
-                    hasil = baca_struk(Image.open(berkas), a, m)
-            except (ModelTidakTersedia, UnidentifiedImageError, OSError) as galat:
-                st.error(str(galat))
+            st.subheader(judul, anchor=False)
+            if isinstance(h, str):
+                st.error(h)
                 continue
             st.caption(
-                f"{hasil.detik:.1f} detik. JSON {'terbaca' if hasil.mentah is not None else 'rusak'}, "
-                f"struktur {'tepat' if hasil.skema_tepat else 'tidak tepat'}."
+                f"{detik(h.detik)}. JSON {'terbaca' if h.mentah is not None else 'rusak'}, "
+                f"struktur {'tepat' if h.skema_tepat else 'tidak tepat'}."
             )
-            if hasil.mentah is not None:
-                st.json(hasil.mentah)
+            if h.mentah is not None:
+                st.json(h.mentah)
             else:
-                st.code(hasil.teks or "(kosong)", language=None)
+                st.code(h.teks or "(kosong)", language=None)
+
+
+def isi_alamat(tulisan: str, awal: str) -> str:
+    """Kembalikan alamat lengkap, atau teks kosong kalau tidak valid."""
+    try:
+        return rapikan_alamat(st.text_input(tulisan, awal))
+    except ValueError as galat:
+        st.error(str(galat))
+        return ""
 
 
 with st.sidebar:
     st.header("Pengaturan model")
-    alamat = st.text_input("Alamat model hasil fine-tuning", "http://localhost:8080/v1")
-    model = st.text_input("Nama model", "split-bill")
-    alamat_asli = st.text_input("Alamat model asli", "http://localhost:8081/v1")
-    model_asli = st.text_input("Nama model asli", "qwen3-vl:2b-instruct")
-    st.caption("Untuk Ollama, isi kedua alamat dengan http://localhost:11434/v1")
+    alamat = isi_alamat("Alamat model hasil fine-tuning", "http://localhost:8080/v1")
+    model = st.text_input("Nama model", "split-bill").strip() or "split-bill"
+    alamat_asli = isi_alamat("Alamat model asli", "http://localhost:8081/v1")
+    model_asli = st.text_input("Nama model asli", "qwen3-vl:2b-instruct").strip() or "qwen3-vl:2b-instruct"
+    if st.button("Cek koneksi", width="stretch"):
+        for judul, a in (("Fine-tuning", alamat), ("Asli", alamat_asli)):
+            if a:
+                try:
+                    cek_server(a)
+                    st.success(f"{judul}: terhubung")
+                except ModelTidakTersedia:
+                    st.warning(f"{judul}: belum berjalan")
+    st.caption("Untuk Ollama, isi kedua alamat dengan `localhost:11434`")
 
 st.title("Split Bill Struk")
 tab_bagi, tab_banding = st.tabs(["Bagi tagihan", "Bandingkan model"])

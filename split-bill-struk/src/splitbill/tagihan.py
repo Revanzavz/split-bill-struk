@@ -113,6 +113,8 @@ def bagi_tagihan(
     cek = periksa_total(struk)
     if cek.jumlah_menu <= 0:
         raise ValueError("Jumlah harga menu masih nol.")
+    if cek.total < 0:
+        raise ValueError("Diskon lebih besar daripada tagihannya.")
     menu_bulat = _bulatkan([harga[o] for o in orang], cek.jumlah_menu)
     bayar = _bulatkan([harga[o] * cek.total / cek.jumlah_menu for o in orang], cek.total)
     return [
@@ -124,7 +126,7 @@ def teks_whatsapp(bagian: list[Bagian], judul: str = "Split bill") -> str:
     """Ringkasan siap tempel ke grup WhatsApp."""
     baris = [f"*{judul}*", ""]
     for b in bagian:
-        baris.append(f"*{b.nama}: {rupiah(b.bayar)}*")
+        baris.append(f"*{b.nama.replace('*', '')}: {rupiah(b.bayar)}*")
         if b.pesanan:
             baris.append(", ".join(b.pesanan))
         baris.append("")

@@ -9,4 +9,4 @@ Berkas di folder ini dibuat oleh notebook dan skrip.
 | `prediksi_*.jsonl`, `metrik_*.json` | `scripts/evaluasi.py` |
 | `perbandingan.md`, `gambar/perbandingan.png` | `scripts/bandingkan.py` |
 
-Belum ada hasil training. Folder ini terisi setelah langkah 3 dan 5 di `docs/tutorial.md` dijalankan.
+`hasil-model-asli.md` berisi pengukuran sebelum fine-tuning. Berkas lainnya terisi setelah langkah 3 dan 5 di `docs/tutorial.md` dijalankan.

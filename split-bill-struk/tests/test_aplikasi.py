@@ -81,3 +81,56 @@ def test_total_salah_memunculkan_peringatan():
     assert not at.exception
     assert any("lebih besar" in w.value for w in at.warning)
     assert any("Betulkan dulu" in i.value for i in at.info)
+
+
+def teks_input(at, awalan):
+    return next(t for t in at.text_input if t.label.startswith(awalan))
+
+
+def test_pilihan_patungan_bertahan_saat_orang_bertambah():
+    at = buka_makan_bertiga()
+    next(c for c in at.checkbox if c.label == "Patungan").check().run()
+    at.multiselect[0].set_value(["Andi", "Budi"]).run()
+    teks_input(at, "Nama, pisahkan").set_value("Andi, Budi, Dewi").run()
+    assert not at.exception and at.multiselect[0].value == ["Andi", "Budi"]
+    teks_input(at, "Nama, pisahkan").set_value("Budi, Dewi").run()
+    assert not at.exception and at.multiselect[0].value == ["Budi"]
+
+
+def test_nama_bermasalah_diberi_tahu():
+    at = buka_makan_bertiga()
+    teks_input(at, "Nama, pisahkan").set_value("Andi, andi, 123").run()
+    assert not at.exception
+    assert len(isian(at, "Andi")) == 3
+    assert sum("sudah ada" in w.value or "tidak memuat huruf" in w.value for w in at.warning) == 2
+    teks_input(at, "Nama, pisahkan").set_value(" , ").run()
+    assert any("minimal satu nama" in e.value for e in at.error)
+
+
+def test_persetujuan_selisih_batal_kalau_angka_berubah():
+    at = buka_makan_bertiga()
+    next(b for b in at.button if b.label == "Patungan semua menu").click().run()
+    total = lambda: next(n for n in at.number_input if n.label == "Total")
+    total().set_value(200000).run()
+    assert tagihan(at) == []
+    next(c for c in at.checkbox if "sudah benar" in c.label).check().run()
+    assert len(tagihan(at)) == 3
+    total().set_value(300000).run()
+    assert tagihan(at) == []
+
+
+def test_diskon_dan_total_tidak_masuk_akal_ditahan():
+    at = buka_makan_bertiga()
+    next(b for b in at.button if b.label == "Patungan semua menu").click().run()
+    next(n for n in at.number_input if n.label == "Diskon").set_value(900000).run()
+    assert tagihan(at) == [] and any("Diskon" in e.value for e in at.error)
+    next(n for n in at.number_input if n.label == "Diskon").set_value(None).run()
+    assert len(tagihan(at)) == 3  # porsi yang sudah diisi tidak hilang
+
+
+def test_isi_manual_dan_alamat_salah():
+    at = AppTest.from_file(APLIKASI, default_timeout=30).run()
+    at.radio[0].set_value("Isi manual").run()
+    assert not at.exception and any("Belum ada menu" in e.value for e in at.error)
+    teks_input(at, "Alamat model hasil").set_value("ftp://salah").run()
+    assert not at.exception and any("tidak valid" in e.value for e in at.error)

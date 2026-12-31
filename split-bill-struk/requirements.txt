@@ -2,6 +2,7 @@
 streamlit>=1.50
 requests>=2.31
 pillow>=10.3
+pillow-heif>=0.18  # foto iPhone
 pandas>=2.2
 matplotlib>=3.8
 # Hanya untuk scripts/siapkan_data.py

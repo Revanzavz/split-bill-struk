@@ -37,6 +37,16 @@ class Bacaan:
         return sesuai_skema(self.mentah)
 
 
+def cek_server(alamat: str) -> list[str]:
+    """Kembalikan nama model yang tersedia di server."""
+    try:
+        jawaban = requests.get(f"{alamat.rstrip('/')}/models", timeout=5)
+        jawaban.raise_for_status()
+        return [str(m.get("id", "")) for m in jawaban.json().get("data") or []]
+    except (requests.RequestException, ValueError, AttributeError) as galat:
+        raise ModelTidakTersedia(f"Tidak ada server model yang menjawab di {alamat}.") from galat
+
+
 def baca_struk(
     gambar: Image.Image,
     alamat: str = "http://localhost:8080/v1",
@@ -62,6 +72,10 @@ def baca_struk(
         jawaban = requests.post(
             f"{alamat.rstrip('/')}/chat/completions", json=isi, timeout=batas_detik
         )
+    except requests.ReadTimeout as galat:
+        raise ModelTidakTersedia(
+            f"Model belum selesai membaca setelah {batas_detik} detik. Coba foto yang lebih kecil."
+        ) from galat
     except requests.RequestException as galat:
         raise ModelTidakTersedia(
             f"Server di {alamat} tidak bisa dihubungi. Pastikan modelnya sudah dijalankan."

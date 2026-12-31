@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data hasil unduhan dan olahan
+data/siap/
+
+# Struk sendiri bisa memuat data pribadi, jadi tidak diunggah
+data/struk_sendiri/*
+!data/struk_sendiri/README.md
+
+# Berkas model terlalu besar untuk GitHub
+model/*
+!model/README.md

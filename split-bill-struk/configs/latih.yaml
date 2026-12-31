@@ -1,0 +1,20 @@
+# Pengaturan fine-tuning. Dibaca oleh notebooks/02_finetuning.ipynb.
+model_dasar: unsloth/Qwen3-VL-2B-Instruct
+
+lora:
+  rank: 16
+  alpha: 16
+  dropout: 0
+  latih_bagian_gambar: true
+
+training:
+  epoch: 3
+  batch: 2
+  akumulasi_gradien: 4      # batch efektif = 2 x 4 = 8
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  panjang_maks: 4096        # token gambar + instruksi + jawaban
+  evaluasi_tiap: 25         # langkah
+  seed: 3407
+
+kuantisasi_gguf: q4_k_m

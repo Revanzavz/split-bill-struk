@@ -1,0 +1,55 @@
+# Arsitektur
+
+## Dari data sampai aplikasi
+
+```mermaid
+flowchart TB
+    subgraph Data
+        A[CORD-v2] --> C[Rapikan, saring,<br>buang duplikat]
+        B[Struk sendiri] --> C
+        C --> D[Latih, validasi, uji]
+    end
+    subgraph Colab
+        D --> E[Qwen3-VL 2B 4-bit<br>+ LoRA]
+        E --> F[Gabungkan bobot]
+        F --> G[GGUF Q4_K_M<br>+ mmproj]
+    end
+    subgraph Laptop
+        G --> H[llama-server<br>atau Ollama]
+        H <-->|API lokal| I[Aplikasi Streamlit]
+        I -->|label hasil koreksi| B
+    end
+```
+
+Aplikasi ikut membantu pengumpulan data. Setiap struk yang dibetulkan pengguna bisa disimpan sebagai data latih berikutnya.
+
+## Pilihan teknis
+
+**Qwen3-VL 2B.** Model ini menerima gambar secara langsung, sehingga tidak perlu OCR terpisah. Versi 4-bit di Ollama berukuran 1,9 GB, jadi masuk akal untuk GPU laptop 4 GB.
+
+**QLoRA.** Bobot asli dimuat dalam 4-bit dan dibekukan. Hanya adapter kecil yang dilatih, sehingga training muat di T4 gratis.
+
+**Loss hanya dari jawaban.** Instruksi selalu sama di setiap contoh. Kalau ikut dihitung, loss terlihat bagus padahal model hanya hafal instruksi.
+
+**Gambar maksimal 1280 piksel.** Angka struk harus tetap terbaca. Pengecilan otomatis bawaan Unsloth dimatikan dengan `resize="max"`, karena bisa mengecilkan gambar sampai tulisannya hilang. Aplikasi memakai fungsi pengolah gambar yang sama dengan data latih.
+
+**Model tidak berhitung.** Model kecil sering salah menjumlah. Kode Python yang membagi pajak, service, dan diskon sebanding dengan harga pesanan. Sisa pembulatan dibagikan per satu rupiah, sehingga jumlah semua tagihan selalu sama dengan total.
+
+**Satu API untuk dua server.** llama-server dan Ollama sama-sama menyediakan API bergaya OpenAI. Aplikasi hanya perlu mengganti alamat.
+
+## Pemeriksaan total
+
+| Keadaan | Yang dilakukan aplikasi |
+|---|---|
+| Menu + biaya = total | Lanjut |
+| Menu saja sudah = total | Lanjut, pajak dianggap sudah termasuk |
+| Total tidak terbaca | Total dihitung dari menu dan biaya |
+| Tidak cocok | Peringatan, dan pembagian ditahan sampai pengguna memeriksa |
+
+Selisih sampai Rp100 dianggap pembulatan kasir.
+
+## Batasan
+
+- Diskon per barang dan menu yang dibatalkan belum punya tempat di format JSON.
+- Barang timbangan dihitung sebagai satu barang.
+- Nama toko dan tanggal tidak dibaca, karena tidak ada di label CORD-v2.

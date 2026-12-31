@@ -1,0 +1,29 @@
+{
+  "menu": [
+    {
+      "nm": "Nasi Goreng",
+      "cnt": 2,
+      "price": 50000
+    },
+    {
+      "nm": "Ayam Bakar",
+      "cnt": 1,
+      "price": 35000
+    },
+    {
+      "nm": "Es Teh",
+      "cnt": 3,
+      "price": 15000
+    }
+  ],
+  "sub_total": {
+    "subtotal_price": 100000,
+    "discount_price": null,
+    "service_price": 5000,
+    "tax_price": 10500,
+    "othersvc_price": null
+  },
+  "total": {
+    "total_price": 115500
+  }
+}

@@ -1,0 +1,8 @@
+# Aplikasi dan evaluasi di laptop
+streamlit>=1.50
+requests>=2.31
+pillow>=10.3
+pandas>=2.2
+matplotlib>=3.8
+# Hanya untuk scripts/siapkan_data.py
+datasets>=3.0

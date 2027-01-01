@@ -52,6 +52,9 @@ Perbarui Ollama. Kalau masih gagal, pakai llama-server.
 
 ## Hasil bacaan
 
+**`Foto ini tampaknya bukan struk, jadi tidak dibaca`**
+Ganti fotonya. Kalau memang struk, tekan **Ini memang struk, tetap baca**, atau foto ulang dari jarak lebih dekat.
+
 **JSON terpotong**
 Struk terlalu panjang. Foto per bagian, atau naikkan `max_tokens` di `src/splitbill/klien.py` dan `-c` di `scripts/jalankan_model.py`.
 

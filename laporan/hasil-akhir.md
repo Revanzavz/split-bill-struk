@@ -44,6 +44,21 @@ Setelah konversi ke GGUF, struk yang siap dibagi turun dari 81 menjadi 79. Kesim
 
 Pembacaan pajak model asli lebih rendah di laptop daripada di Colab. Kemungkinan penyebabnya perbedaan kuantisasi dan cara memproses gambar, tetapi ini belum diuji. Karena itu, peningkatan pajak sebaiknya disebut lengkap: 27 poin di Colab dan 49 poin di laptop.
 
+## Foto yang bukan struk
+
+Semua data latih berupa struk, sehingga model tidak pernah belajar menolak foto lain. Saat foto cangkir kopi langsung dibaca, model mengarang "espresso" seharga 10.000 dengan total 10.000. Angkanya cocok satu sama lain, jadi pemeriksaan total tidak bisa menangkapnya.
+
+Karena itu, aplikasi bertanya dulu ke model yang sama: apakah gambar ini struk atau bukan. Jawabannya berupa satu pilihan huruf. Foto yang bukan struk tidak dibaca, tetapi pengguna tetap bisa memaksa membaca kalau pemeriksaannya keliru.
+
+| Foto | Jumlah | Jawaban benar |
+|---|---:|---:|
+| Struk uji CORD-v2 | 86 | 86 |
+| Bukan struk | 30 | 30 |
+
+Foto bukan struk terdiri dari 20 gambar umum (misalnya pemandangan, orang, kucing, dan halaman buku) serta 10 dokumen buatan yang mirip struk (misalnya daftar menu, tiket parkir, dan label harga). Pengujian memakai model GGUF yang sama di CPU. Sembilan struk uji lainnya belum diperiksa.
+
+Batasannya, dokumen buatan itu gambar bersih, bukan foto dari kamera. Invoice, struk luar negeri, dan tangkapan layar e-receipt belum diuji.
+
 ## Batasan
 
 - Data uji hanya 95 struk. Service hanya ada di sekitar 12 struk, sehingga satu struk menggeser nilainya sekitar 8 poin.

@@ -55,6 +55,7 @@ Semua aturan ada di `src/splitbill/validasi.py` dan diuji otomatis.
 | Isian | Yang diperiksa |
 |---|---|
 | Foto | Berkas rusak, bukan gambar, terlalu kecil, atau resolusinya berlebihan |
+| Jenis foto | Model ditanya dulu apakah ini struk. Kalau bukan, foto tidak dibaca |
 | Jawaban model | JSON rusak, tanpa menu, serta angka minus atau tidak masuk akal |
 | Menu | Nama dan harga wajib diisi, jumlah 1 sampai 999 |
 | Biaya | Diskon, pajak, dan service tidak boleh melebihi harga menu |

@@ -1,56 +1,76 @@
-# Tugas anggota yang tersisa
+# Pembagian tugas kelompok
 
-Kerangka proyek (kode, aplikasi, notebook, dan dokumentasi awal) disiapkan lebih dulu oleh satu anggota. Daftar di bawah berisi pekerjaan yang benar-benar masih perlu dilakukan. Isi namanya, lalu centang setelah selesai.
+## Yang sudah selesai
 
-Kontribusi dibuktikan lewat riwayat Git dan tanya jawab. Setiap anggota melakukan commit dari akunnya sendiri dan mempresentasikan bagian yang memang dikerjakannya.
+Bagian ini dikerjakan lebih dulu oleh Anggota 3.
 
-## Anggota 1: data
+| Bagian | Hasil |
+|---|---|
+| Persiapan data | 760 data latih, 98 validasi, dan 95 uji dari CORD-v2 |
+| Fine-tuning | QLoRA rank 16, 3 epoch, kurva loss |
+| Deployment | Model GGUF di laptop dan aplikasi Streamlit |
+| Evaluasi | Sebelum dan sesudah pada 95 struk, serta analisis kesalahan |
+| Dokumen | Kerangka tutorial, arsitektur, dan laporan hasil |
 
-Nama: _(isi)_
+## Yang masih dikerjakan
 
-- [ ] Mengoordinasi pengumpulan 50 sampai 100 struk dan memeriksa semua labelnya
-- [ ] Menjalankan notebook 01 pada data final
-- [ ] Memeriksa minimal 15 struk yang totalnya tidak cocok dan mencatat penyebabnya
-- [ ] Mengisi bagian "Hasil analisis" di `docs/dataset.md`
+Semua tugas di bawah belum ada hasilnya. Setiap anggota melakukan commit dari akunnya sendiri, dan hanya mempresentasikan bagian yang memang dikerjakan atau dipahaminya.
 
-Harus bisa menjawab: Mengapa harga diubah menjadi bilangan bulat? Bagaimana kebocoran data uji dicegah?
-
-## Anggota 2: fine-tuning
-
-Nama: _(isi)_
-
-- [ ] Menjalankan uji cepat, lalu training penuh
-- [ ] Menjalankan minimal dua percobaan pembanding, misalnya `rank` 8 atau `learning_rate` 5.0e-5
-- [ ] Membuat tabel percobaan: pengaturan, `eval_loss` terbaik, F1, lama training, dan VRAM
-- [ ] Menjelaskan kurva loss di `docs/tutorial.md`
-
-Harus bisa menjawab: Apa beda LoRA dan QLoRA? Mengapa checkpoint terakhir belum tentu yang terbaik?
-
-## Anggota 3: deployment
+### Anggota 1: data
 
 Nama: _(isi)_
 
-- [ ] Menjalankan model GGUF dengan llama-server, lalu mencoba jalur Ollama
-- [ ] Mengukur kecepatan baca dan pemakaian VRAM di laptop demo
-- [ ] Menguji aplikasi dengan minimal 10 foto struk baru
-- [ ] Menambahkan masalah yang ditemui ke `docs/masalah-umum.md`
+- [ ] Mengumpulkan 20 foto struk masa kini, 5 dari tiap anggota, dengan data pribadi ditutup
+- [ ] Mencoba semuanya di aplikasi dan mencatat hasilnya dalam tabel: total benar, menu benar, pajak benar, peringatan muncul atau tidak
+- [ ] Mencoba 10 foto kamera yang bukan struk, misalnya daftar menu, buku, dan tiket
+- [ ] Menulis bagian "Uji struk sendiri" di `docs/dataset.md`
 
-Harus bisa menjawab: Apa fungsi berkas mmproj? Apa akibat kuantisasi ke 4-bit?
+Hasil: satu tabel dan satu paragraf kesimpulan. Struk ini hanya untuk pengujian, jadi model tidak perlu dilatih ulang.
 
-## Anggota 4: evaluasi dan dokumen
+Pertanyaan yang harus bisa dijawab: Dari mana datanya? Mengapa data uji 95, bukan 100? Bagaimana duplikat dicegah masuk ke data latih dan data uji sekaligus?
+
+### Anggota 2: fine-tuning
 
 Nama: _(isi)_
 
-- [ ] Menjalankan evaluasi sebelum dan sesudah pada seluruh data uji
-- [ ] Mengelompokkan penyebab kesalahan dari notebook 03
-- [ ] Mengulang tutorial dari nol di laptop lain dan memperbaiki langkah yang tidak jelas
-- [ ] Menambahkan tangkapan layar tiap langkah dan mengisi bagian "Hasil"
-- [ ] Menyusun slide atau video demo
+- [ ] Menjalankan notebook 02 di Colab dengan `rank` 8 dan `NAMA_PERCOBAAN = "r8"`
+- [ ] Menjalankannya lagi dengan `rank` 16, `learning_rate` 5.0e-5, dan `NAMA_PERCOBAAN = "r16_lr5e5"`
+- [ ] Membuat tabel tiga percobaan: pengaturan, loss validasi terendah, lama training, dan VRAM
+- [ ] Menulis bagian "Percobaan hyperparameter" di `laporan/hasil-akhir.md`
 
-Harus bisa menjawab: Mengapa memakai F1? Apa arti "siap dibagi tanpa koreksi"?
+Ubah `configs/latih.yaml` di folder Colab sebelum menjalankan sel 5. Pilih pengaturan terbaik dari loss validasi, bukan dari hasil data uji.
 
-## Semua anggota
+Pertanyaan yang harus bisa dijawab: Apa beda LoRA dan QLoRA? Apa arti rank dan alpha? Bagaimana tahu model tidak overfitting?
 
-- [ ] Memotret 15 sampai 25 struk
-- [ ] Membaca `docs/arsitektur.md` sampai bisa menjelaskan alurnya tanpa catatan
-- [ ] Mengikuti minimal satu kali latihan demo
+### Anggota 3: deployment dan koordinasi
+
+Nama: _(isi)_
+
+- [ ] Mengundang anggota lain ke repo GitHub dan memeriksa perubahan mereka
+- [ ] Mengukur pemakaian VRAM dan lama membaca di laptop demo
+- [ ] Mencoba tab Bandingkan model dengan dua model berjalan
+- [ ] Menyiapkan tiga struk demo dan rekaman layar sebagai cadangan
+
+Pertanyaan yang harus bisa dijawab: Apa fungsi berkas mmproj? Apa akibat kuantisasi 4-bit? Mengapa pembagian tagihan dihitung Python, bukan model?
+
+### Anggota 4: pengujian dan dokumen
+
+Nama: _(isi)_
+
+- [ ] Mengulang `docs/tutorial.md` dari nol di laptop sendiri dan memperbaiki langkah yang membingungkan
+- [ ] Mengambil tangkapan layar tiap langkah dan memasukkannya ke tutorial
+- [ ] Mencatat error yang ditemui dan solusinya di `docs/masalah-umum.md`
+- [ ] Menyusun slide atau video dari tutorial dan laporan
+
+Pertanyaan yang harus bisa dijawab: Mengapa memakai F1? Apa arti "siap dibagi tanpa koreksi"? Apa kelemahan utama model?
+
+## Pembagian presentasi
+
+| Urutan | Bagian | Penyaji |
+|---|---|---|
+| 1 | Masalah, dataset, dan pembersihan | Anggota 1 |
+| 2 | Model, QLoRA, percobaan, dan kurva loss | Anggota 2 |
+| 3 | Arsitektur dan demo langsung | Anggota 3 |
+| 4 | Hasil, analisis kesalahan, dan batasan | Anggota 4 |
+
+Semua anggota perlu membaca `README.md`, `docs/arsitektur.md`, dan `laporan/hasil-akhir.md`, lalu berlatih tanya jawab minimal satu kali.

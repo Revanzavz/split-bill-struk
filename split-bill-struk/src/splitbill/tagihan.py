@@ -132,3 +132,14 @@ def teks_whatsapp(bagian: list[Bagian], judul: str = "Split bill") -> str:
         baris.append("")
     baris.append(f"Total: {rupiah(sum(b.bayar for b in bagian))}")
     return "\n".join(baris)
+
+
+def teks_pribadi(bagian: Bagian) -> str:
+    """Pesan singkat untuk dikirim ke satu orang."""
+    pesanan = ", ".join(dict.fromkeys(bagian.pesanan))
+    teks = f"Hai {bagian.nama}, bagianmu {rupiah(bagian.bayar)} untuk {pesanan}."
+    if bagian.biaya > 0:
+        teks += " Sudah termasuk pajak dan biaya lain."
+    elif bagian.biaya < 0:
+        teks += " Sudah dipotong diskon."
+    return teks

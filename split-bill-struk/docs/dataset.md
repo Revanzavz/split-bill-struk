@@ -13,7 +13,7 @@ Label CORD memakai angka seperti tercetak, misalnya `"75,000"` atau `"Rp 75.000"
 - semua kunci selalu ada, dan nilai yang tidak tercetak diisi `null`;
 - harga dan jumlah berupa bilangan bulat;
 - satu menu saja tetap ditulis sebagai daftar;
-- topping berbayar menjadi baris menu sendiri.
+- topping berbayar menjadi baris menu sendiri, sedangkan topping Rp0 dibuang. Aturan ini membuat model yang membaca topping Rp0 dengan benar tetap dihitung salah.
 
 Format tetap ini memudahkan aplikasi dan membuat manfaat fine-tuning bisa diukur.
 
@@ -34,4 +34,16 @@ Jumlah struk yang masuk, dipakai, dan dibuang tercatat di `data/siap/statistik.j
 
 ## Hasil analisis
 
-_Belum ada. Jalankan notebook 01, lalu tulis di sini: jumlah data akhir, sebaran menu, kelengkapan field, dan penyebab struk yang totalnya tidak cocok._
+| Bagian | Masuk | Dipakai | Duplikat | Tanpa total dan subtotal | Tanpa menu atau harga |
+|---|---:|---:|---:|---:|---:|
+| Latih | 800 | 760 | 26 | 13 | 1 |
+| Validasi | 100 | 98 | 1 | 0 | 1 |
+| Uji | 100 | 95 | 0 | 4 | 1 |
+
+Rata-rata satu struk berisi 2 sampai 3 menu. Pada sekitar 6% sampai 7% struk, angka di labelnya sendiri tidak cocok dengan total, sehingga sebagian penilaian model ikut terpengaruh.
+
+![Sebaran jumlah menu](../laporan/gambar/sebaran_menu.png)
+
+![Kelengkapan label](../laporan/gambar/kelengkapan_label.png)
+
+Struk sendiri belum ada. Semua data saat ini berasal dari CORD-v2.

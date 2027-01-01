@@ -18,13 +18,14 @@ sys.path.insert(0, str(AKAR / "src"))
 
 from splitbill.data import simpan_struk_sendiri  # noqa: E402
 from splitbill.gambar import buka_foto  # noqa: E402
-from splitbill.klien import ModelTidakTersedia, baca_struk, cek_server  # noqa: E402
+from splitbill.klien import ModelTidakTersedia, baca_struk, cek_server, foto_struk  # noqa: E402
 from splitbill.skema import rapikan  # noqa: E402
 from splitbill.tagihan import (  # noqa: E402
     bagi_tagihan,
     jumlah_tersedia,
     periksa_total,
     sisa_porsi,
+    teks_pribadi,
     teks_whatsapp,
 )
 from splitbill.uang import rupiah  # noqa: E402
@@ -43,7 +44,33 @@ CONTOH = AKAR / "data" / "contoh"
 JENIS_FOTO = ["jpg", "jpeg", "png", "webp", "heic", "heif"]
 KOSONG = rapikan({})
 
-st.set_page_config(page_title="Split Bill Struk", layout="wide")
+TAMPILAN = Path(__file__).parent / "tampilan"
+SUMBER = {
+    "Unggah foto": ":material/upload:",
+    "Pakai kamera": ":material/photo_camera:",
+    "Struk contoh": ":material/receipt_long:",
+    "Isi manual": ":material/edit:",
+}
+# Warna kertas nota rangkap. Urutannya sama dengan .st-key-warna* di gaya.css.
+WARNA = ["#ffffff", "#fbd0dc", "#fbe68a", "#c9e2fa", "#cdebcb", "#f9d2b0"]
+
+st.set_page_config(page_title="Split Bill Struk", page_icon=":material/receipt_long:", layout="wide")
+
+
+def berkas_tampilan(nama: str) -> str:
+    return (TAMPILAN / nama).read_text(encoding="utf-8")
+
+
+def pasang_gaya(css: str) -> None:
+    st.html(f"<style>{css}</style>")
+
+
+lembar_nota = st.components.v2.component(
+    "lembar_nota",
+    html='<div class="semua"></div>',
+    css=berkas_tampilan("nota.css"),
+    js=berkas_tampilan("nota.js"),
+)
 
 
 def bilangan(nilai) -> int | None:
@@ -58,14 +85,18 @@ def detik(nilai: float) -> str:
     return f"{nilai:.1f}".replace(".", ",") + " detik"
 
 
+def sekali(kunci: str, nilai) -> bool:
+    """True hanya saat nilainya berubah, supaya pemberitahuan tidak muncul berulang."""
+    berubah = st.session_state.get(kunci) != nilai
+    st.session_state[kunci] = nilai
+    return berubah
+
+
 # ---------- Langkah 1: isi struk ----------
 
 
-def pilih_struk() -> tuple[Image.Image | None, dict | None, str]:
+def pilih_struk(cara: str) -> tuple[Image.Image | None, dict | None, str]:
     """Kembalikan (foto, isi struk yang sudah diketahui, kunci unik)."""
-    cara = st.radio(
-        "Sumber struk", ["Unggah foto", "Pakai kamera", "Struk contoh", "Isi manual"], horizontal=True
-    )
     if cara == "Isi manual":
         st.caption("Ketik isi struk langsung di tabel. Model tidak dipakai.")
         return None, KOSONG, "manual"
@@ -92,18 +123,44 @@ def pilih_struk() -> tuple[Image.Image | None, dict | None, str]:
         return None, None, ""
 
 
+def jalankan_model(foto: Image.Image, id_foto: str, alamat: str, model: str, periksa: bool) -> None:
+    """Periksa jenis foto, lalu baca isinya. Hasilnya disimpan di session_state."""
+    st.session_state.pop("bukan_struk", None)
+    try:
+        if periksa:
+            with st.spinner("Memeriksa apakah ini struk..."):
+                if not foto_struk(foto, alamat, model):
+                    st.session_state["bukan_struk"] = id_foto
+                    st.session_state.pop("bacaan", None)
+                    return
+        with st.spinner("Model sedang membaca struk..."):
+            hasil = baca_struk(foto, alamat, model)
+    except ModelTidakTersedia as galat:
+        st.error(str(galat))
+        return
+    urutan = st.session_state.get("urutan_baca", 0) + 1
+    st.session_state["urutan_baca"] = urutan
+    st.session_state["bacaan"] = (id_foto, urutan, hasil)
+    if hasil.struk and hasil.struk["menu"]:
+        st.toast(f"{len(hasil.struk['menu'])} menu terbaca", icon=":material/check_circle:")
+
+
 def baca_dengan_model(foto: Image.Image, id_foto: str, alamat: str, model: str):
     """Kembalikan (isi struk, kunci unik), atau None kalau belum ada hasil."""
-    if st.button("Baca struk", type="primary", disabled=not alamat):
-        try:
-            with st.spinner("Model sedang membaca struk..."):
-                hasil = baca_struk(foto, alamat, model)
-        except ModelTidakTersedia as galat:
-            st.error(str(galat))
-        else:
-            urutan = st.session_state.get("urutan_baca", 0) + 1
-            st.session_state["urutan_baca"] = urutan
-            st.session_state["bacaan"] = (id_foto, urutan, hasil)
+    if st.button("Baca struk", type="primary", icon=":material/document_scanner:", disabled=not alamat):
+        jalankan_model(foto, id_foto, alamat, model, periksa=True)
+    if st.session_state.get("bukan_struk") == id_foto:
+        tempat = st.empty()
+        with tempat.container():
+            st.warning(
+                "Foto ini tampaknya bukan struk, jadi tidak dibaca. Ganti dengan foto struk yang jelas.",
+                icon=":material/image_not_supported:",
+            )
+            tetap = st.button("Ini memang struk, tetap baca", disabled=not alamat)
+        if not tetap:
+            return None
+        tempat.empty()
+        jalankan_model(foto, id_foto, alamat, model, periksa=False)
     id_bacaan, urutan, bacaan = st.session_state.get("bacaan", ("", 0, None))
     if bacaan is None or id_bacaan != id_foto:
         st.info('Tekan "Baca struk" untuk menjalankan model.')
@@ -211,7 +268,8 @@ def tawarkan_simpan(foto: Image.Image, struk: dict, kunci: str, boleh: bool) -> 
         )
         if st.button("Simpan foto dan label", disabled=not yakin):
             nama = simpan_struk_sendiri(foto, struk, AKAR / "data" / "struk_sendiri")
-            st.success(f"Tersimpan sebagai {nama}")
+            st.toast("Struk tersimpan sebagai data latih", icon=":material/bookmark_added:")
+            st.caption(f"Tersimpan sebagai {nama}")
 
 
 # ---------- Langkah 2: pembagian porsi ----------
@@ -229,6 +287,7 @@ def batasi_porsi(kunci_ini: str, nama: str, menu: dict, kunci_lain: dict[str, st
             f"{menu['nm']} hanya {jumlah_tersedia(menu)} porsi dan sudah diambil {rincian}. "
             f"Porsi {nama} dibatasi menjadi {tersisa}.",
         )
+        st.toast(f"Porsi {menu['nm']} sudah habis", icon=":material/block:")
 
 
 def atur_semua(kunci_menu: list[str], orang: list[str], bersama: bool) -> None:
@@ -262,8 +321,9 @@ def isi_per_orang(k: str, m: dict, orang: list[str]) -> dict[str, int]:
 
     porsi = {}
     for awal in range(0, len(orang), 4):
-        for tempat, o in zip(st.columns(4), orang[awal : awal + 4]):
-            porsi[o] = tempat.number_input(
+        for i, (tempat, o) in enumerate(zip(st.columns(4), orang[awal : awal + 4]), awal):
+            kotak = tempat.container(key=f"warna{i % len(WARNA)}-{sidik(k, o)}")
+            porsi[o] = kotak.number_input(
                 teks_aman(o),
                 min_value=0,
                 max_value=jumlah_tersedia(m),
@@ -293,12 +353,19 @@ def isi_porsi(
     )
     kunci_menu = [f"{kunci}-{n}" for n in nomor]
     kolom = st.columns(2)
-    for tempat, tulisan, bersama in zip(kolom, ("Patungan semua menu", "Kosongkan"), (True, False)):
-        tempat.button(tulisan, on_click=atur_semua, args=(kunci_menu, orang, bersama), width="stretch")
+    for tempat, tulisan, ikon, bersama in (
+        (kolom[0], "Patungan semua menu", ":material/group:", True),
+        (kolom[1], "Kosongkan", ":material/restart_alt:", False),
+    ):
+        tempat.button(
+            tulisan, icon=ikon, on_click=atur_semua, args=(kunci_menu, orang, bersama), width="stretch"
+        )
+    kemajuan = st.empty()
 
-    semua_porsi, semua_patungan = [], []
+    semua_porsi, semua_patungan, beres = [], [], []
     for m, k in zip(struk["menu"], kunci_menu):
-        with st.container(border=True):
+        id_kartu = f"kartu-{sidik(k)}"
+        with st.container(key=id_kartu):
             judul, saklar = st.columns([3, 1])
             jumlah = jumlah_tersedia(m)
             satuan = ""
@@ -310,6 +377,19 @@ def isi_porsi(
             bersama = saklar.checkbox("Patungan", key=f"patungan-{k}")
             semua_porsi.append(isi_patungan(k, orang) if bersama else isi_per_orang(k, m, orang))
             semua_patungan.append(bersama)
+            terisi = any(semua_porsi[-1].values()) if bersama else not sisa_porsi(m, semua_porsi[-1])
+            if terisi:
+                beres.append(id_kartu)
+    if beres:
+        pasang_gaya(",".join(f".st-key-{i}" for i in beres) + "{--tepi:var(--beres)}")
+    n = len(kunci_menu)
+    kemajuan.html(
+        f'<div class="maju" role="status"><div class="maju-jalur"><div class="maju-isi{" penuh" if len(beres) == n else ""}"'
+        f' style="width:{len(beres) / n:.0%}"></div></div>'
+        f'<span class="maju-teks">{len(beres)} dari {n} menu terbagi</span></div>'
+    )
+    if sekali(f"lengkap-{kunci}", len(beres) == n) and len(beres) == n:
+        st.toast("Semua menu sudah terbagi", icon=":material/check_circle:")
     return semua_porsi, semua_patungan
 
 
@@ -327,34 +407,66 @@ def tampilkan_tagihan(
     except ValueError as galat:
         st.warning(teks_aman(str(galat)))
         return
-    for awal in range(0, len(bagian), 3):
-        for kolom, b in zip(st.columns(3), bagian[awal : awal + 3]):
-            with kolom.container(border=True):
-                st.write(teks_aman(b.nama))
-                st.subheader(rupiah(b.bayar), anchor=False)
-                rincian = [f"{n} x{j}" if j > 1 else n for n, j in Counter(b.pesanan).items()]
-                st.caption(teks_aman(", ".join(rincian)) or "Tidak memesan")
-                nama_biaya = "pajak dan biaya" if b.biaya >= 0 else "potongan"
-                st.caption(f"Menu {rupiah(b.harga_menu)}, {nama_biaya} {rupiah(abs(b.biaya))}")
-    st.write(f"Total semua orang: **{rupiah(sum(b.bayar for b in bagian))}**")
+    lembar_nota(key="nota", data=isi_nota(struk, bagian, porsi, patungan), height="content")
     tanpa_pesanan = [b.nama for b in bagian if not b.pesanan]
     if tanpa_pesanan:
         st.info(f"Belum memesan apa pun: {teks_aman(', '.join(tanpa_pesanan))}.")
-    st.caption("Salin untuk WhatsApp")
-    st.code(teks_whatsapp(bagian), language=None)
+
+
+def isi_nota(struk: dict, bagian: list, porsi: list[dict[str, int]], patungan: list[bool]) -> dict:
+    """Susun isi tiap lembar nota untuk ditampilkan oleh tampilan/nota.js."""
+    orang = []
+    for i, b in enumerate(bagian):
+        baris = []
+        for m, p, bersama in zip(struk["menu"], porsi, patungan):
+            if p[b.nama]:
+                peserta = sum(1 for x in p.values() if x)
+                baris.append([m["nm"], f"patungan {peserta}" if bersama else f"{p[b.nama]} porsi", ""])
+        if b.pesanan:
+            baris.append(["Harga menu", rupiah(b.harga_menu), "biaya"])
+            if b.biaya:
+                baris.append(["Pajak dan biaya" if b.biaya > 0 else "Potongan", rupiah(abs(b.biaya)), "biaya"])
+        else:
+            baris.append(["Tidak memesan", "", "biaya"])
+        orang.append(
+            {
+                "nama": b.nama,
+                "bayar": b.bayar,
+                "warna": WARNA[i % len(WARNA)],
+                "baris": baris,
+                "teks": teks_pribadi(b),
+            }
+        )
+    return {"orang": orang, "total": sum(b.bayar for b in bagian), "teks": teks_whatsapp(bagian)}
+
+
+def pakai_contoh() -> None:
+    st.session_state["sumber"] = "Struk contoh"
 
 
 def halaman_bagi(alamat: str, model: str) -> None:
+    st.session_state.setdefault("sumber", "Unggah foto")
+    cara = st.segmented_control(
+        "Sumber struk",
+        list(SUMBER),
+        key="sumber",
+        required=True,
+        format_func=lambda n: f"{SUMBER[n]} {n}",
+        wrap=True,
+    )
     kiri, kanan = st.columns([1, 2], gap="large")
     with kiri:
-        foto, isi, kunci = pilih_struk()
+        foto, isi, kunci = pilih_struk(cara)
         if foto is not None:
-            st.image(foto, width="stretch")
+            st.container(key="foto").image(foto, width="stretch")
     with kanan:
         if foto is None and isi is None:
-            st.info("Pilih foto struk untuk mulai.")
+            with st.container(key="mulai"):
+                st.subheader("Belum ada struk", anchor=False)
+                st.write("Pilih foto struk yang lurus, terang, dan terlihat utuh sampai totalnya.")
+                st.button("Coba dengan struk contoh", icon=":material/receipt_long:", on_click=pakai_contoh)
             return
-        st.subheader("1. Periksa isi struk")
+        st.subheader("1. Periksa isi struk", anchor=False)
         dari_model = isi is None
         if dari_model:
             hasil = baca_dengan_model(foto, kunci, alamat, model)
@@ -371,7 +483,7 @@ def halaman_bagi(alamat: str, model: str) -> None:
         if dari_model:
             tawarkan_simpan(foto, struk, kunci, boleh)
 
-        st.subheader("2. Siapa memesan apa")
+        st.subheader("2. Siapa memesan apa", anchor=False)
         orang, pesan = baca_nama(st.text_input("Nama, pisahkan dengan koma", "Andi, Budi, Citra"))
         for p in pesan:
             st.warning(teks_aman(p))
@@ -380,7 +492,7 @@ def halaman_bagi(alamat: str, model: str) -> None:
             return
         porsi, patungan = isi_porsi(struk, nomor, orang, kunci)
 
-        st.subheader("3. Tagihan tiap orang")
+        st.subheader("3. Tagihan tiap orang", anchor=False)
         if boleh:
             tampilkan_tagihan(struk, orang, porsi, patungan)
         else:
@@ -401,7 +513,7 @@ def halaman_banding(alamat: str, model: str, alamat_asli: str, model_asli: str) 
         st.error(str(galat))
         return
     id_foto = hashlib.md5(berkas.getvalue()).hexdigest()
-    mulai = st.button("Bandingkan", type="primary", disabled=not (alamat and alamat_asli))
+    mulai = st.button("Bandingkan", type="primary", icon=":material/compare_arrows:", disabled=not (alamat and alamat_asli))
     kolom = st.columns(3, gap="large")
     kolom[0].image(foto, width="stretch")
     if mulai:
@@ -450,7 +562,7 @@ with st.sidebar:
     model = st.text_input("Nama model", "split-bill").strip() or "split-bill"
     alamat_asli = isi_alamat("Alamat model asli", "http://localhost:8081/v1")
     model_asli = st.text_input("Nama model asli", "qwen3-vl:2b-instruct").strip() or "qwen3-vl:2b-instruct"
-    if st.button("Cek koneksi", width="stretch"):
+    if st.button("Cek koneksi", icon=":material/lan:", width="stretch"):
         for judul, a in (("Fine-tuning", alamat), ("Asli", alamat_asli)):
             if a:
                 try:
@@ -460,7 +572,9 @@ with st.sidebar:
                     st.warning(f"{judul}: belum berjalan")
     st.caption("Untuk Ollama, isi kedua alamat dengan `localhost:11434`")
 
-st.title("Split Bill Struk")
+pasang_gaya(berkas_tampilan("gaya.css"))
+st.title("Split Bill Struk", anchor=False)
+st.write("Foto struknya, pilih siapa memesan apa, lalu kirim bagian masing-masing.")
 tab_bagi, tab_banding = st.tabs(["Bagi tagihan", "Bandingkan model"])
 with tab_bagi:
     halaman_bagi(alamat, model)

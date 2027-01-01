@@ -1,5 +1,7 @@
 # Hasil model asli (sebelum fine-tuning)
 
+Ini pengukuran awal di Colab, sebelum training penuh. Hasil akhirnya ada di [hasil-akhir.md](hasil-akhir.md).
+
 Qwen3-VL-2B-Instruct 4-bit diuji di Google Colab pada 95 struk uji CORD-v2 yang lolos pembersihan. Instruksinya sama dengan yang dipakai model hasil fine-tuning.
 
 | Metrik | Nilai | Artinya |
@@ -10,7 +12,7 @@ Qwen3-VL-2B-Instruct 4-bit diuji di Google Colab pada 95 struk uji CORD-v2 yang 
 | Ketepatan menu dan harga (F1) | 85,0% | Sebagian menu terlewat, berlebih, atau harganya salah |
 | Pajak benar | 70,7% | 29 dari 41 struk yang mencantumkan pajak |
 | Service benar | 66,7% | Hanya sedikit struk yang mencantumkan service |
-| Siap dibagi tanpa koreksi | 67,4% | 64 dari 95 struk terbaca tanpa kesalahan |
+| Siap dibagi tanpa koreksi | 67,4% | 64 dari 95 struk benar semua menu dan totalnya |
 
 Jumlah struk dihitung kembali dari persentasenya.
 

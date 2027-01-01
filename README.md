@@ -37,16 +37,21 @@ Pilih **Struk contoh** di aplikasi. Untuk membaca foto sendiri, ikuti [tutorial 
 | Bagian | Status |
 |---|---|
 | Aplikasi, pembagian tagihan, dan skrip evaluasi | Selesai dan lolos tes otomatis |
-| Notebook persiapan data | Selesai, belum dijalankan pada CORD-v2 asli |
-| Notebook fine-tuning | Selesai ditulis, **belum dijalankan di GPU** |
-| Model hasil fine-tuning dan angka evaluasi | Belum ada |
+| Persiapan dan analisis data | [Selesai](docs/dataset.md) |
+| Fine-tuning dan konversi GGUF | Selesai di Colab T4 |
+| Pengukuran model asli | [Selesai pada 95 struk](laporan/hasil-model-asli.md) |
+| Evaluasi sebelum dan sesudah | [Selesai](laporan/hasil-akhir.md): struk siap dibagi naik dari 67,4% menjadi 83,2% |
+| Analisis kesalahan | [Selesai](laporan/hasil-akhir.md#analisis-kesalahan) |
 | Struk sendiri | Belum dikumpulkan |
 
 ## Isi folder
 
 ```text
 split-bill-struk/
-├── app/aplikasi.py          aplikasi Streamlit
+├── app/
+│   ├── aplikasi.py          aplikasi Streamlit
+│   ├── tampilan/            gaya halaman dan lembar nota
+│   └── static/              font Barlow (lisensi OFL)
 ├── configs/latih.yaml       pengaturan LoRA dan training
 ├── data/
 │   ├── contoh/              struk karangan untuk mencoba aplikasi

@@ -125,7 +125,10 @@ def susun_dataset(sumber: dict, tujuan: Path) -> dict:
 
 def muat_bagian(folder: Path, bagian: str) -> list[dict]:
     folder = Path(folder)
-    baris = (folder / f"{bagian}.jsonl").read_text(encoding="utf-8").splitlines()
+    berkas = folder / f"{bagian}.jsonl"
+    if not berkas.exists():
+        raise SystemExit(f"{berkas} belum ada. Jalankan dulu: python scripts/siapkan_data.py")
+    baris = berkas.read_text(encoding="utf-8").splitlines()
     hasil = [json.loads(b) for b in baris if b.strip()]
     for h in hasil:
         h["gambar"] = str(folder / h["gambar"])

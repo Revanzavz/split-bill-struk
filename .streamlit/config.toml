@@ -1,9 +1,45 @@
 [theme]
 base = "light"
-primaryColor = "#0f766e"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f4f2ec"
-textColor = "#23211c"
+primaryColor = "#2440a8"
+backgroundColor = "#e8edf5"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#17203a"
+borderColor = "#c3cde2"
+greenTextColor = "#146b3f"
+orangeTextColor = "#9a4a00"
+showWidgetBorder = true
+baseRadius = "5px"
+font = "Barlow, sans-serif"
+headingFont = "Barlow Condensed, Barlow, sans-serif"
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/barlow-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/barlow-latin-500-normal.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/barlow-latin-600-normal.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/barlow-condensed-latin-600-normal.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/barlow-condensed-latin-700-normal.woff2"
+weight = 700
 
 [browser]
 gatherUsageStats = false
+
+[server]
+maxUploadSize = 15
+enableStaticServing = true

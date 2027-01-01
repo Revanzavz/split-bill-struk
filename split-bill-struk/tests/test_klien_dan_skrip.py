@@ -9,7 +9,7 @@ from PIL import Image
 from jalankan_model import cari_model, susun_perintah
 from pasang_ollama import isi_modelfile
 from splitbill.data import susun_dataset
-from splitbill.klien import ModelTidakTersedia, baca_struk
+from splitbill.klien import ModelTidakTersedia, baca_struk, foto_struk
 from splitbill.skema import ke_teks, rapikan
 
 SKRIP = Path(__file__).resolve().parents[1] / "scripts"
@@ -72,3 +72,12 @@ def test_evaluasi_sampai_grafik(tmp_path, server_tiruan):
     assert hasil.returncode == 0, hasil.stderr
     assert "| Total benar | 0,0% | 100,0% |" in (laporan / "perbandingan.md").read_text()
     assert (laporan / "gambar" / "perbandingan.png").exists()
+
+
+@pytest.mark.parametrize(
+    "jawaban, hasil", [("A. a", True), ("B. something", False), (" b", False), ("", True), ("{", True)]
+)
+def test_foto_struk(server_tiruan, jawaban, hasil):
+    server_tiruan.jenis = jawaban
+    assert foto_struk(Image.new("RGB", (900, 1600)), server_tiruan.alamat) is hasil
+    assert server_tiruan.permintaan[0][1]["max_tokens"] == 3

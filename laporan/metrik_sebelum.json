@@ -1,0 +1,11 @@
+{
+  "jumlah_struk": 95,
+  "json_valid": 1.0,
+  "skema_tepat": 1.0,
+  "total_benar": 0.9042553191489362,
+  "pajak_benar": 0.4878048780487805,
+  "service_benar": 0.5833333333333334,
+  "menu_f1": 0.8622047244094488,
+  "sempurna": 0.6736842105263158,
+  "detik_per_struk": 15.33
+}

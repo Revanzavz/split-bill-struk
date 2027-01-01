@@ -3,7 +3,7 @@ import random
 import pytest
 
 from splitbill.skema import rapikan
-from splitbill.tagihan import bagi_tagihan, periksa_total, sisa_porsi, teks_whatsapp
+from splitbill.tagihan import bagi_tagihan, periksa_total, sisa_porsi, teks_pribadi, teks_whatsapp
 
 ORANG = ["Andi", "Budi", "Citra"]
 
@@ -95,3 +95,10 @@ def test_patungan_boleh_lebih_banyak_orang_daripada_porsi():
 def test_jumlah_tidak_terbaca_dianggap_satu():
     struk = buat([("Teh", 5000)], 5000)
     assert sisa_porsi(struk["menu"][0], {"Andi": 1}) == 0
+
+
+def test_pesan_pribadi_menyesuaikan_biaya():
+    pesan = lambda struk: teks_pribadi(bagi_tagihan(struk, ["Andi"], [{"Andi": 1}])[0])
+    assert pesan(buat([("Teh", 5000)], 5000)) == "Hai Andi, bagianmu Rp5.000 untuk Teh."
+    assert pesan(buat([("Teh", 5000)], 5500, tax_price=500)).endswith("pajak dan biaya lain.")
+    assert pesan(buat([("Teh", 5000)], 4000, discount_price=1000)).endswith("dipotong diskon.")

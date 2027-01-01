@@ -65,3 +65,8 @@ def test_foto_miring_ditegakkan(tmp_path):
     exif[0x0112] = 6
     gambar.save(tmp_path / "a.jpg", exif=exif)
     assert siapkan_gambar(Image.open(tmp_path / "a.jpg")).size == (50, 100)
+
+
+def test_data_belum_disiapkan(tmp_path):
+    with pytest.raises(SystemExit, match="siapkan_data.py"):
+        muat_bagian(tmp_path, "test")

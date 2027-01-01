@@ -3,19 +3,20 @@ import random
 import pytest
 
 from splitbill.skema import rapikan
-from splitbill.tagihan import bagi_tagihan, periksa_total, teks_whatsapp
+from splitbill.tagihan import bagi_tagihan, periksa_total, sisa_porsi, teks_pribadi, teks_whatsapp
 
 ORANG = ["Andi", "Budi", "Citra"]
 
 
 def buat(menu, total=None, **biaya):
+    """Tiap menu berisi (nama, harga) atau (nama, harga, jumlah)."""
     return rapikan(
-        {"menu": [{"nm": n, "price": h} for n, h in menu], "sub_total": biaya, "total": {"total_price": total}}
+        {"menu": [dict(zip(("nm", "price", "cnt"), m)) for m in menu], "sub_total": biaya, "total": {"total_price": total}}
     )
 
 
 CONTOH = buat(
-    [("Nasi Goreng", 50000), ("Ayam Bakar", 35000), ("Es Teh", 15000)],
+    [("Nasi Goreng", 50000, 2), ("Ayam Bakar", 35000, 1), ("Es Teh", 15000, 3)],
     115500, service_price=5000, tax_price=10500,
 )
 
@@ -56,7 +57,7 @@ def test_jumlah_bayar_selalu_sama_dengan_total():
         porsi = [{o: acak.randint(0, 3) for o in orang} for _ in menu]
         for p in porsi:
             p[acak.choice(orang)] = 1
-        hasil = bagi_tagihan(struk, orang, porsi)
+        hasil = bagi_tagihan(struk, orang, porsi, [True] * len(menu))
         assert sum(b.bayar for b in hasil) == struk["total"]["total_price"]
         assert sum(b.harga_menu for b in hasil) == jumlah
         assert all(b.bayar >= 0 for b in hasil)
@@ -72,3 +73,32 @@ def test_kesalahan_pengisian():
         bagi_tagihan(satu, ["A"], [{"A": -1}])
     with pytest.raises(ValueError, match="nol"):
         bagi_tagihan(buat([("Air", 0)], 5000), ["A"], [{"A": 1}])
+
+
+def test_porsi_tidak_boleh_melebihi_atau_kurang_dari_struk():
+    struk = buat([("Nasi", 50000, 2)], 50000)
+    with pytest.raises(ValueError, match="hanya 2 porsi, tetapi diisi 3"):
+        bagi_tagihan(struk, ORANG, [{"Andi": 2, "Budi": 1}])
+    with pytest.raises(ValueError, match="sisa 1 dari 2"):
+        bagi_tagihan(struk, ORANG, [{"Andi": 1}])
+    assert [b.bayar for b in bagi_tagihan(struk, ORANG, [{"Andi": 1, "Citra": 1}])] == [25000, 0, 25000]
+
+
+def test_patungan_boleh_lebih_banyak_orang_daripada_porsi():
+    struk = buat([("Pizza", 90000, 1)], 90000)
+    satu = [{"Andi": 1, "Budi": 1, "Citra": 1}]
+    with pytest.raises(ValueError, match="hanya 1 porsi"):
+        bagi_tagihan(struk, ORANG, satu)
+    assert [b.bayar for b in bagi_tagihan(struk, ORANG, satu, [True])] == [30000] * 3
+
+
+def test_jumlah_tidak_terbaca_dianggap_satu():
+    struk = buat([("Teh", 5000)], 5000)
+    assert sisa_porsi(struk["menu"][0], {"Andi": 1}) == 0
+
+
+def test_pesan_pribadi_menyesuaikan_biaya():
+    pesan = lambda struk: teks_pribadi(bagi_tagihan(struk, ["Andi"], [{"Andi": 1}])[0])
+    assert pesan(buat([("Teh", 5000)], 5000)) == "Hai Andi, bagianmu Rp5.000 untuk Teh."
+    assert pesan(buat([("Teh", 5000)], 5500, tax_price=500)).endswith("pajak dan biaya lain.")
+    assert pesan(buat([("Teh", 5000)], 4000, discount_price=1000)).endswith("dipotong diskon.")

@@ -49,7 +49,7 @@ def main() -> None:
     a = p.parse_args()
     perintah = susun_perintah(a.asli, a.folder, a.port or (8081 if a.asli else 8080), a.lapis_gpu)
     if not shutil.which("llama-server"):
-        raise SystemExit("llama-server belum terpasang. Di Windows: winget install llama.cpp")
+        raise SystemExit("llama-server belum terpasang. Di Windows: winget install --id ggml.llamacpp --exact --source winget")
     print(" ".join(perintah))
     try:
         sys.exit(subprocess.run(perintah).returncode)

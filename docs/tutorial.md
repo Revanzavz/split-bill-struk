@@ -84,7 +84,7 @@ model/
 ### Pilihan A: llama-server (disarankan)
 
 ```bash
-winget install llama.cpp
+winget install --id ggml.llamacpp --exact --source winget
 python scripts/jalankan_model.py
 ```
 
@@ -138,22 +138,43 @@ Tambahkan `--batas 5` untuk percobaan singkat. Setelah itu, jalankan evaluasi pe
 | Struktur JSON tepat | Kunci dan tipe data sama persis dengan format |
 | Total, pajak, service benar | Angkanya sama persis dengan label |
 | Ketepatan menu dan harga (F1) | Harga sama persis dan nama minimal 80% mirip |
-| Siap dibagi tanpa koreksi | Semua menu dan total benar |
+| Siap dibagi tanpa koreksi | Semua nama menu, harga, dan total benar. Pajak dan jumlah porsi tidak ikut dinilai |
 
 Penilaiannya adil untuk model asli. `"50.000"` dan `50000` dianggap sama saat angkanya dibandingkan. Hanya baris "Struktur JSON tepat" yang menuntut format persis.
 
-Lanjutkan dengan `notebooks/03_analisis_hasil.ipynb` untuk melihat struk yang masih salah.
+Kelompokkan penyebab kesalahannya dengan perintah ini. Modelnya tidak perlu berjalan.
+
+```bash
+python scripts/analisis_kesalahan.py
+```
+
+Lanjutkan dengan `notebooks/03_analisis_hasil.ipynb` untuk mencocokkannya dengan foto struk.
 
 ### Hasil
 
-_Belum ada. Salin isi `laporan/perbandingan.md` dan kurva loss ke sini setelah training penuh selesai._
+Diuji pada 95 struk dengan model GGUF di laptop:
+
+| Metrik | Sebelum | Sesudah |
+|---|---:|---:|
+| JSON bisa dibaca | 100,0% | 100,0% |
+| Struktur JSON tepat | 100,0% | 100,0% |
+| Total benar | 90,4% | 97,9% |
+| Pajak benar | 48,8% | 97,6% |
+| Service benar | 58,3% | 91,7% |
+| Ketepatan menu dan harga (F1) | 86,2% | 91,1% |
+| Siap dibagi tanpa koreksi | 67,4% | 83,2% |
+
+![Kurva loss training](../laporan/gambar/kurva_loss.png)
+
+Pembahasan, perbandingan dengan Colab, dan batasannya ada di [hasil akhir](../laporan/hasil-akhir.md).
 
 ## 6. Demo
 
 1. Buka tab **Bandingkan model** dan unggah satu struk. Tunjukkan JSON sebelum dan sesudah fine-tuning.
 2. Pindah ke tab **Bagi tagihan** dan unggah struk yang sama.
 3. Tunjukkan tabel yang bisa dibetulkan dan pemeriksaan totalnya.
-4. Isi porsi tiap orang, lalu tunjukkan tagihan dan teks WhatsApp.
+4. Isi porsi tiap orang. Coba ambil lebih dari jumlah di struk untuk menunjukkan validasinya.
+5. Selesaikan pembagian, lalu tunjukkan tagihan dan teks WhatsApp.
 
 Tab Bandingkan membutuhkan dua model. Di GPU 4 GB, jalankan model asli di CPU:
 

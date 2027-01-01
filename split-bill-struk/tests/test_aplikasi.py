@@ -1,5 +1,7 @@
+import json
 from pathlib import Path
 
+from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 APLIKASI = str(Path(__file__).resolve().parents[1] / "app" / "aplikasi.py")
@@ -8,7 +10,7 @@ APLIKASI = str(Path(__file__).resolve().parents[1] / "app" / "aplikasi.py")
 def buka_contoh():
     at = AppTest.from_file(APLIKASI, default_timeout=30).run()
     assert not at.exception
-    at.radio[0].set_value("Struk contoh").run()
+    at.segmented_control[0].set_value("Struk contoh").run()
     assert not at.exception
     return at
 
@@ -16,11 +18,18 @@ def buka_contoh():
 def test_halaman_awal():
     at = AppTest.from_file(APLIKASI, default_timeout=30).run()
     assert not at.exception
-    assert any("Pilih foto struk" in i.value for i in at.info)
+    next(b for b in at.button if b.label == "Coba dengan struk contoh").click().run()
+    assert not at.exception and at.selectbox[0].label == "Pilih contoh"
+
+
+def nota(at):
+    """Data yang dikirim ke lembar nota, atau None kalau tagihan belum tampil."""
+    lembar = at.get("bidi_component")
+    return json.loads(lembar[0].proto.json) if lembar else None
 
 
 def tagihan(at):
-    return [s.value for s in at.subheader if s.value.startswith("Rp")]
+    return [o["bayar"] for o in (nota(at) or {"orang": []})["orang"]]
 
 
 def isian(at, nama):
@@ -39,8 +48,8 @@ def test_patungan_semua():
     at = buka_makan_bertiga()
     next(b for b in at.button if b.label == "Patungan semua menu").click().run()
     assert not at.exception
-    assert tagihan(at) == ["Rp38.500"] * 3
-    assert "Total: Rp115.500" in at.code[0].value
+    assert tagihan(at) == [38500] * 3
+    assert "Total: Rp115.500" in nota(at)["teks"] and nota(at)["total"] == 115500
     next(b for b in at.button if b.label == "Kosongkan").click().run()
     assert not at.exception and tagihan(at) == []
 
@@ -51,7 +60,7 @@ def test_isi_porsi_sampai_tagihan_keluar():
         isian(at, nama)[menu].set_value(1).run()
     assert tagihan(at) == [] and any("Es Teh" in w.value and "sisa 1" in w.value for w in at.warning)
     isian(at, "Citra")[2].set_value(1).run()
-    assert tagihan(at) == ["Rp34.650", "Rp34.650", "Rp46.200"]
+    assert tagihan(at) == [34650, 34650, 46200]
 
 
 def test_porsi_yang_sudah_diambil_orang_lain_ditolak():
@@ -130,7 +139,53 @@ def test_diskon_dan_total_tidak_masuk_akal_ditahan():
 
 def test_isi_manual_dan_alamat_salah():
     at = AppTest.from_file(APLIKASI, default_timeout=30).run()
-    at.radio[0].set_value("Isi manual").run()
+    at.segmented_control[0].set_value("Isi manual").run()
     assert not at.exception and any("Belum ada menu" in e.value for e in at.error)
     teks_input(at, "Alamat model hasil").set_value("ftp://salah").run()
     assert not at.exception and any("tidak valid" in e.value for e in at.error)
+
+
+def test_isi_lembar_nota():
+    at = buka_makan_bertiga()
+    for nama, menu, n in (("Andi", 0, 2), ("Citra", 1, 1)):
+        isian(at, nama)[menu].set_value(n).run()
+    [c for c in at.checkbox if c.label == "Patungan"][2].check().run()
+    andi, budi, _ = nota(at)["orang"]
+    assert andi["baris"][:2] == [["Nasi Goreng", "2 porsi", ""], ["Es Teh", "patungan 3", ""]]
+    assert andi["warna"] != budi["warna"]
+    assert budi["teks"].startswith("Hai Budi, bagianmu Rp5.775 untuk Es Teh.")
+
+
+def unggah(server, tmp_path):
+    foto = tmp_path / "foto.png"
+    Image.new("RGB", (400, 600), "white").save(foto)
+    server.jawaban = (Path(APLIKASI).parents[1] / "data/contoh/makan_bertiga.json").read_text()
+    at = AppTest.from_file(APLIKASI, default_timeout=30).run()
+    teks_input(at, "Alamat model hasil").set_value(server.alamat).run()
+    at.file_uploader[0].set_value((foto.name, foto.read_bytes(), "image/png")).run()
+    return at
+
+
+def tekan(at, label):
+    next(b for b in at.button if b.label == label).click().run()
+    assert not at.exception
+
+
+def test_foto_struk_langsung_dibaca(server_tiruan, tmp_path):
+    at = unggah(server_tiruan, tmp_path)
+    tekan(at, "Baca struk")
+    assert len(server_tiruan.permintaan) == 2 and len(isian(at, "Andi")) == 3
+
+
+def test_foto_bukan_struk_tidak_dibaca(server_tiruan, tmp_path):
+    at = unggah(server_tiruan, tmp_path)
+    server_tiruan.jenis = "B. something"
+    tekan(at, "Baca struk")
+    assert any("bukan struk" in w.value for w in at.warning)
+    assert len(server_tiruan.permintaan) == 1 and not isian(at, "Andi")
+
+    tekan(at, "Ini memang struk, tetap baca")
+    assert len(server_tiruan.permintaan) == 2 and len(isian(at, "Andi")) == 3
+    assert not any("bukan struk" in w.value for w in at.warning)
+    isian(at, "Andi")[0].set_value(1).run()
+    assert isian(at, "Andi")[0].value == 1  # hasil baca tetap ada setelah interaksi berikutnya

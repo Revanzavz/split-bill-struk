@@ -1,6 +1,17 @@
 # Masalah umum
 
-Daftar ini disusun dari kemungkinan masalah yang diketahui sebelum training. Tambahkan masalah nyata yang ditemui, lengkap dengan pesan error dan solusinya.
+## Masalah yang benar-benar ditemui
+
+**`Multiple packages found matching input criteria` saat `winget install llama.cpp`**
+Winget menyediakan beberapa versi llama.cpp. Sebutkan ID-nya: `ggml.llamacpp.cuda13` untuk GPU NVIDIA dengan CUDA 13 atau lebih baru, atau `ggml.llamacpp` untuk versi umum.
+
+**`FileNotFoundError: ...data\siap\test.jsonl` saat evaluasi**
+Data yang disiapkan di Colab tidak ikut ke laptop. Jalankan `python scripts/siapkan_data.py`. Data uji harus berisi 95 struk supaya sebanding dengan Colab.
+
+**Model asli mendapat 100% saat uji cepat**
+Uji cepat hanya memakai 5 struk yang kebetulan mudah. Setelah diukur pada 95 struk, yang siap dibagi hanya 67,4%. Jangan menarik kesimpulan dari contoh yang sedikit.
+
+Bagian berikutnya berisi kemungkinan masalah lain. Tambahkan yang benar-benar kamu temui ke daftar di atas.
 
 ## Colab
 

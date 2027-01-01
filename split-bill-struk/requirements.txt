@@ -1,5 +1,5 @@
 # Aplikasi dan evaluasi di laptop
-streamlit>=1.50
+streamlit>=1.69
 requests>=2.31
 pillow>=10.3
 pillow-heif>=0.18  # foto iPhone

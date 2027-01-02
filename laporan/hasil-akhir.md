@@ -30,6 +30,30 @@ Struk yang menu dan totalnya benar semua naik dari 64 menjadi 79 dari 95. Dengan
 
 Loss validasi turun dari sekitar 0,047 menjadi 0,018 dan mendatar setelah langkah ke-175. Tidak ada kenaikan di akhir training, sehingga tidak terlihat tanda overfitting.
 
+## Percobaan hyperparameter
+
+Selain training utama, dua pengaturan lain dicoba dengan data yang sama selama 3 epoch.
+Masing-masing hanya mengubah satu hal dari pengaturan utama.
+
+| Percobaan | Rank | Alpha | Learning rate | Loss validasi terendah | Lama training | VRAM tertinggi |
+|---|---:|---:|---:|---:|---:|---:|
+| r16 (utama) | 16 | 16 | 1e-4 | **0,0178** | 73,9 menit | 10,5 GB |
+| r8 | 8 | 16 | 1e-4 | 0,0198 | 30,6 menit* | 9,5 GB |
+| r16_lr5e5 | 16 | 16 | 5e-5 | 0,0209 | 88,1 menit | 10,5 GB |
+
+\* Hanya mencakup sesi lanjutan dari checkpoint, sehingga tidak bisa dibandingkan.
+
+Pengaturan utama (rank 16, learning rate 1e-4) dipertahankan karena loss validasinya
+paling rendah. Rank 8 memakai VRAM sekitar 1 GB lebih sedikit, tetapi loss-nya lebih tinggi.
+Learning rate 5e-5 memberi loss paling tinggi, diduga karena model belajar lebih lambat
+sehingga 3 epoch belum cukup.
+
+Perbandingan ini hanya memakai loss validasi dan tiap pengaturan dijalankan satu kali.
+Data uji tidak dipakai untuk memilih pengaturan.
+
+Log training: [r16](percobaan/log_training_r16.csv), [r8](percobaan/log_training_r8.csv),
+[r16_lr5e5](percobaan/log_training_r16_lr5e5.csv).
+
 ## Perbandingan dengan Colab
 
 | Metrik | Colab sebelum | Colab sesudah | Laptop sebelum | Laptop sesudah |
